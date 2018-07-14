@@ -1,0 +1,249 @@
+# 服务器环境
+
+* Jenkins作为持续集成服务器，地址是`192.168.0.169`；
+* Nexus作为Docker私有仓库，地址是`192.168.0.220`。
+
+# Nexus
+
+## Nexus Storage
+
+首先创建一个文件类型的Blob store用于存储Docker镜像文件，因为镜像文件可能比较大，需要使用较大磁盘空间。
+
+![blob-store](images/blob-store.png)
+
+注意目录需要首先创建好，并将拥有者设置为`nexus:nexus`。
+
+## Repository
+
+创建一个repo group，命名为docker-group，包含以下两个库：
+
+* docker-hosted：用于保存本地开发推送上来的镜像文件，存储选择上面创建的docker blob，暴露HTTP端口`17080`给反向代理服务器，以便docker客户端能够正确访问；
+* docker-hub：用于下载外网的镜像文件，存储选择上面创建的docker blob。
+* docker-group：包含上面两个库的逻辑组，需要暴露HTTP端口（这里选用`18090`）给反向代理服务器，以便docker客户端能够正确登录。
+
+对于docker-hub的配置需要按照下图进行，含义参见[Proxy Repository for Docker](https://help.sonatype.com/repomanager3/private-registry-for-docker/proxy-repository-for-docker)。
+
+![docker-proxy](images/docker-proxy.png)
+
+## 配置SSL
+
+使用Nginx作为反向代理，首先需要生成自认证证书，根据实际需要，需要生成两份证书，一份给docker-group，一份给docker-hosted，意味着它们的Domain Name/端口需要根据上面Nexus库的设置进行配置，映射关系如下：
+
+* Nginx[6789] - docker-group[18090]
+* Nginx[7899] - docker-hosted[17080]
+
+可选操作，为了后续能够让docker client使用IP访问，首先要修改`/etc/pki/tls/openssl.cnf`配置文件，在`[v3_ca]`一节中增加以下配置：
+
+```
+subjectAltName = IP:192.168.0.220
+```
+
+然后生成证书，执行两次，一次给docker-group，一次给docker-hosted，注意这里使用IP地址而非自定义域名是因为Go语言的[一个bug](https://github.com/docker/for-linux/issues/248)：
+
+```
+openssl req -x509 -nodes -days 5000 -newkey rsa:2048 -keyout /etc/nginx/ssl/nginx.key -out /etc/nginx/ssl/nginx.crt
+```
+
+```
+Country Name (2 letter code) [AU]:
+State or Province Name (full name) [Some-State]:
+Locality Name (eg, city) []:
+Organization Name (eg, company) [Internet Widgits Pty Ltd]:
+Organizational Unit Name (eg, section) []:
+Common Name (e.g. server FQDN or YOUR name) []:192.168.0.220:6789
+Email Address []:
+```
+
+在`/etc/nginx/conf.d/`目录下创建`ssl.conf`文件，内容如下：
+
+```
+server {
+    listen 6789 ssl;
+    server_name 192.168.0.220;
+
+    ssl_certificate /etc/nginx/ssl/nginx-group.crt;
+    ssl_certificate_key /etc/nginx/ssl/nginx-group.key;
+
+    location / {
+        proxy_pass http://127.0.0.1:18090/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto "https";
+        proxy_set_header Authorization "Basic YsRfsdfsdfs423vr33fdsZfhh23g2a==";
+    }
+}
+
+server {
+    listen 7899 ssl;
+    server_name 192.168.0.220;
+
+    ssl_certificate /etc/nginx/ssl/nginx-hosted.crt;
+    ssl_certificate_key /etc/nginx/ssl/nginx-hosted.key;
+
+    client_max_body_size 1G; # 上传大镜像文件
+
+    location / {
+        proxy_pass http://127.0.0.1:17080/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto "https";
+        proxy_set_header Authorization "Basic YsRfsdfsdfs423vr33fdsZfhh23g2a==";
+    }
+}
+```
+
+注意`Authorization`一行的设置，由于Docker的一个bug，在Jenkins任务中调用docker命令将无法推送镜像文件（直接在命令行中调用没有问题），当前只能在通信过程中硬编码验证信息，密码是使用`docker login`登录之后在`~/.docker/config.json`文件中生成的数据。
+
+```json
+{
+    "auths": {
+        "192.168.0.220:6789": {
+            "auth": "YsRfsdfsdfs423vr33fdsZfhh23g2a=="
+        },
+        "192.168.0.220:7899": {
+            "auth": "YsRfsdfsdfs423vr33fdsZfhh23g2a=="
+        }
+    },
+    "HttpHeaders": {
+        "User-Agent": "Docker-Client/18.03.1-ce (linux)"
+    }
+}
+```
+
+## 禁用IPv6
+
+将`/etc/hosts`中的IPv6设置注释掉。
+
+## 配置防火墙
+
+```
+# Nexus访问端口
+firewall-cmd --permanent --add-port=8081/tcp
+
+# docker-group访问端口
+firewall-cmd --permanent --add-port=6789/tcp
+
+# docker-hosted访问端口
+firewall-cmd --permanent --add-port=7899/tcp
+
+firewall-cmd --reload
+```
+
+## 配置selinux：
+
+目前直接禁用。
+
+```
+# /etc/selinux/config
+
+SELINUX=disabled
+```
+
+配置完后重启。
+
+# 持续集成服务器
+
+## 配置docker信任Nexus主机证书
+
+将Nexus服务器上生成的`ngxinx-<repo>.crt`文件拷贝到`/etc/docker/certs.d/`目录下，根据对应的访问端口创建目录：
+
+```
+/etc/docker/certs.d
+        |-- 192.168.0.220:6789
+        |           |-- nginx-group.crt
+        |-- 192.168.0.220:7899
+                    |-- nginx-hosted.crt
+```
+
+端口号是Nexus服务器上反向代理的HTTPS监听端口。
+
+## 使用docker客户端登录
+
+```
+docker login 192.168.0.220:6789
+docker login 192.168.0.220:7899
+```
+
+登录成功后会在`~/.docker/`目录下生成一个`config.json`文件，里面包含有加密的登录信息。
+
+## 列出下载的镜像
+
+```
+curl -k https://<user>:<pwd>@192.168.0.220:6789/v2/_catalog
+```
+
+## 拉取镜像
+
+```
+docker pull 192.168.0.220:6789/hello-world
+```
+
+若成功则应在屏幕显示`Hello, World`，且在Nexus库中有对应的镜像文件。
+
+## 推送镜像
+
+下面使用的是一个使用gitbook发布电子书的镜像文件，首先需要更改第一行的镜像下载地址：
+
+```docker
+FROM 192.168.0.220:6789/node:8.9
+LABEL maintainer="KLR <prefix614@gmail.com>"
+
+ARG GITBOOK_VERSION=3.2.3
+
+RUN npm install gitbook-cli -g
+RUN gitbook fetch $GITBOOK_VERSION
+RUN gitbook install
+```
+
+在`Dockerfile`文件所在目录生成镜像：
+
+```
+# -t表示镜像名称
+docker build -t node-gitbook .
+```
+
+查看生成的镜像：
+
+```
+docker images
+```
+
+为了能够推送，需要为镜像设置tag，包括namespace，注意推送地址端口为7899而不是6789：
+
+```
+docker tag <imageId> 192.168.0.220:7899/<namespace>/node-gitbook:latest
+```
+
+调用`push`命令推送：
+
+```
+docker push 192.168.0.220:7899/<namespace>/node-gitbook:latest
+```
+
+# 参考资料
+
+* **[Private Registry for Docker](https://help.sonatype.com/repomanager3/private-registry-for-docker)**
+
+* **[Inbound SSL - Configuring to Serve Content via HTTPS](https://help.sonatype.com/repomanager3/security/configuring-ssl#ConfiguringSSL-InboundSSL-ConfiguringtoServeContentviaHTTPS)**
+
+* **[How To Create an SSL Certificate on Nginx for Ubuntu 14.04](https://www.digitalocean.com/community/tutorials/how-to-create-an-ssl-certificate-on-nginx-for-ubuntu-14-04)**
+
+* **[Run Behind a Reverse Proxy](https://help.sonatype.com/repomanager3/installation/run-behind-a-reverse-proxy#RunBehindaReverseProxy-nginx-makesurenginxiscompiledusingthe--with-http_ssl_moduleoption)**
+
+* **[Docker Repository Configuration and Client Connection](https://support.sonatype.com/hc/en-us/articles/115013153887-Docker-Repository-Configuration-and-Client-Connection)**
+
+* **[搭建docker私有仓库](https://blog.csdn.net/gqtcgq/article/details/51163558)**
+
+* **[Failed tls handshake. Does not contain any IP SANs](https://serverfault.com/questions/611120/failed-tls-handshake-does-not-contain-any-ip-sans)**
+
+* **[connect() failed (111: Connection refused) while connecting to upstream](https://serverfault.com/questions/317393/connect-failed-111-connection-refused-while-connecting-to-upstream)**
+
+* **[error parsing HTTP 404 response body: invalid character '<' looking for beginning of value docker](https://stackoverflow.com/questions/44697430/error-parsing-http-404-response-body-invalid-character-looking-for-beginnin)**
+
+> Jenkins中调用docker命令无法推送镜像
+
+* **[Docker registry mirror not used](https://stackoverflow.com/questions/42143395/docker-registry-mirror-not-used)**
+
+* **[add anonymous read access support for docker repositories](https://issues.sonatype.org/browse/NEXUS-10813)**
