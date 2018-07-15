@@ -1,7 +1,7 @@
 # 服务器环境
 
-* Jenkins作为持续集成服务器，地址是`192.168.0.169`；
-* Nexus作为Docker私有仓库，地址是`192.168.0.220`。
+* Jenkins作为持续集成服务器，地址是`192.168.0.10`；
+* Nexus作为Docker私有仓库，地址是`192.168.0.20`。
 
 # Nexus
 
@@ -35,7 +35,7 @@
 可选操作，为了后续能够让docker client使用IP访问，首先要修改`/etc/pki/tls/openssl.cnf`配置文件，在`[v3_ca]`一节中增加以下配置：
 
 ```
-subjectAltName = IP:192.168.0.220
+subjectAltName = IP:192.168.0.20
 ```
 
 然后生成证书，执行两次，一次给docker-group，一次给docker-hosted，注意这里使用IP地址而非自定义域名是因为Go语言的[一个bug](https://github.com/docker/for-linux/issues/248)：
@@ -50,7 +50,7 @@ State or Province Name (full name) [Some-State]:
 Locality Name (eg, city) []:
 Organization Name (eg, company) [Internet Widgits Pty Ltd]:
 Organizational Unit Name (eg, section) []:
-Common Name (e.g. server FQDN or YOUR name) []:192.168.0.220:6789
+Common Name (e.g. server FQDN or YOUR name) []:192.168.0.20:6789
 Email Address []:
 ```
 
@@ -59,7 +59,7 @@ Email Address []:
 ```
 server {
     listen 6789 ssl;
-    server_name 192.168.0.220;
+    server_name 192.168.0.20;
 
     ssl_certificate /etc/nginx/ssl/nginx-group.crt;
     ssl_certificate_key /etc/nginx/ssl/nginx-group.key;
@@ -76,7 +76,7 @@ server {
 
 server {
     listen 7899 ssl;
-    server_name 192.168.0.220;
+    server_name 192.168.0.20;
 
     ssl_certificate /etc/nginx/ssl/nginx-hosted.crt;
     ssl_certificate_key /etc/nginx/ssl/nginx-hosted.key;
@@ -99,10 +99,10 @@ server {
 ```json
 {
     "auths": {
-        "192.168.0.220:6789": {
+        "192.168.0.20:6789": {
             "auth": "YsRfsdfsdfs423vr33fdsZfhh23g2a=="
         },
-        "192.168.0.220:7899": {
+        "192.168.0.20:7899": {
             "auth": "YsRfsdfsdfs423vr33fdsZfhh23g2a=="
         }
     },
@@ -151,9 +151,9 @@ SELINUX=disabled
 
 ```
 /etc/docker/certs.d
-        |-- 192.168.0.220:6789
+        |-- 192.168.0.20:6789
         |           |-- nginx-group.crt
-        |-- 192.168.0.220:7899
+        |-- 192.168.0.20:7899
                     |-- nginx-hosted.crt
 ```
 
@@ -162,8 +162,8 @@ SELINUX=disabled
 ## 使用docker客户端登录
 
 ```
-docker login 192.168.0.220:6789
-docker login 192.168.0.220:7899
+docker login 192.168.0.20:6789
+docker login 192.168.0.20:7899
 ```
 
 登录成功后会在`~/.docker/`目录下生成一个`config.json`文件，里面包含有加密的登录信息。
@@ -171,13 +171,13 @@ docker login 192.168.0.220:7899
 ## 列出下载的镜像
 
 ```
-curl -k https://<user>:<pwd>@192.168.0.220:6789/v2/_catalog
+curl -k https://<user>:<pwd>@192.168.0.20:6789/v2/_catalog
 ```
 
 ## 拉取镜像
 
 ```
-docker pull 192.168.0.220:6789/hello-world
+docker pull 192.168.0.20:6789/hello-world
 ```
 
 若成功则应在屏幕显示`Hello, World`，且在Nexus库中有对应的镜像文件。
@@ -187,7 +187,7 @@ docker pull 192.168.0.220:6789/hello-world
 下面使用的是一个使用gitbook发布电子书的镜像文件，首先需要更改第一行的镜像下载地址：
 
 ```docker
-FROM 192.168.0.220:6789/node:8.9
+FROM 192.168.0.20:6789/node:8.9
 LABEL maintainer="KLR <prefix614@gmail.com>"
 
 ARG GITBOOK_VERSION=3.2.3
@@ -213,13 +213,13 @@ docker images
 为了能够推送，需要为镜像设置tag，包括namespace，注意推送地址端口为7899而不是6789：
 
 ```
-docker tag <imageId> 192.168.0.220:7899/<namespace>/node-gitbook:latest
+docker tag <imageId> 192.168.0.20:7899/<namespace>/node-gitbook:latest
 ```
 
 调用`push`命令推送：
 
 ```
-docker push 192.168.0.220:7899/<namespace>/node-gitbook:latest
+docker push 192.168.0.20:7899/<namespace>/node-gitbook:latest
 ```
 
 # 参考资料
