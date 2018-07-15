@@ -86,6 +86,8 @@
 
 # 完整构建任务
 
+> 完整脚本参见[docker.sh](https://github.com/kalorie/continuous-delivery/blob/master/docker.sh)。
+
 ## 执行目标
 
 * 运行测试；
