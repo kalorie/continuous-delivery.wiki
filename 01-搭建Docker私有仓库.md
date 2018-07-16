@@ -134,8 +134,12 @@ firewall-cmd --reload
 ## 配置selinux：
 
 ```
+# 允许nginx监听指定端口
 semanage port -a -t http_port_t -p tcp 6789
 semanage port -a -t http_port_t -p tcp 7899
+
+# 允许httpd连接
+setsebool -P httpd_can_network_connect 1
 ```
 
 配置完后重启。
@@ -238,6 +242,8 @@ docker push 192.168.0.20:7899/<namespace>/node-gitbook:latest
 * **[connect() failed (111: Connection refused) while connecting to upstream](https://serverfault.com/questions/317393/connect-failed-111-connection-refused-while-connecting-to-upstream)**
 
 * **[error parsing HTTP 404 response body: invalid character '<' looking for beginning of value docker](https://stackoverflow.com/questions/44697430/error-parsing-http-404-response-body-invalid-character-looking-for-beginnin)**
+
+* **[解决Nginx的connect() to 127.0.0.1:8080 failed](https://blog.csdn.net/oydaybreak/article/details/46594639)**
 
 > Jenkins中调用docker命令无法推送镜像
 
