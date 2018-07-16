@@ -195,6 +195,8 @@ curl -k https://<user>:<pwd>@192.168.0.20:6789/v2/_catalog
 
 ## 拉取镜像
 
+注意系统时间需要与正常时间保持一致，否则在与docker-hub通信过程中会提示证书过期的异常，可以使用ntp服务修正。
+
 ```
 docker pull 192.168.0.20:6789/hello-world
 ```
