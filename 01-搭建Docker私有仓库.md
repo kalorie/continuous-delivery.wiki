@@ -25,9 +25,9 @@
 
 ![docker-proxy](images/docker-proxy.png)
 
-## 配置SSL
+## 配置SSL代理
 
-使用Nginx作为反向代理，首先需要生成自认证证书，根据实际需要，需要生成两份证书，一份给docker-group，一份给docker-hosted，意味着它们的Domain Name/端口需要根据上面Nexus库的设置进行配置，映射关系如下：
+使用Nginx作为反向代理，端口映射关系如下：
 
 * Nginx[6789] - docker-group[18090]
 * Nginx[7899] - docker-hosted[17080]
@@ -38,7 +38,9 @@
 subjectAltName = IP:192.168.0.20
 ```
 
-然后生成证书，执行两次，一次给docker-group，一次给docker-hosted，注意这里使用IP地址而非自定义域名是因为Go语言的[一个bug](https://github.com/docker/for-linux/issues/248)：
+当然也可以使用域名，但还需要配置DNS或者修改`/etc/hosts`文件。
+
+然后生成证书，同时提供给8081端口、docker-group以及docker-hosted使用：
 
 ```
 openssl req -x509 -nodes -days 5000 -newkey rsa:2048 -keyout /etc/nginx/ssl/nginx.key -out /etc/nginx/ssl/nginx.crt
@@ -50,7 +52,7 @@ State or Province Name (full name) [Some-State]:
 Locality Name (eg, city) []:
 Organization Name (eg, company) [Internet Widgits Pty Ltd]:
 Organizational Unit Name (eg, section) []:
-Common Name (e.g. server FQDN or YOUR name) []:192.168.0.20:6789
+Common Name (e.g. server FQDN or YOUR name) []:192.168.0.20
 Email Address []:
 ```
 
@@ -61,8 +63,8 @@ server {
     listen 443 ssl;
     server_name 192.168.0.20;
 
-    ssl_certificate /etc/nginx/ssl/nginx-group.crt;
-    ssl_certificate_key /etc/nginx/ssl/nginx-group.key;
+    ssl_certificate /etc/nginx/ssl/nginx.crt;
+    ssl_certificate_key /etc/nginx/ssl/nginx.key;
 
     location / {
         proxy_pass http://127.0.0.1:8081/;
@@ -77,8 +79,8 @@ server {
     listen 6789 ssl;
     server_name 192.168.0.20;
 
-    ssl_certificate /etc/nginx/ssl/nginx-group.crt;
-    ssl_certificate_key /etc/nginx/ssl/nginx-group.key;
+    ssl_certificate /etc/nginx/ssl/nginx.crt;
+    ssl_certificate_key /etc/nginx/ssl/nginx.key;
 
     location / {
         proxy_pass http://127.0.0.1:18090/;
@@ -94,8 +96,8 @@ server {
     listen 7899 ssl;
     server_name 192.168.0.20;
 
-    ssl_certificate /etc/nginx/ssl/nginx-hosted.crt;
-    ssl_certificate_key /etc/nginx/ssl/nginx-hosted.key;
+    ssl_certificate /etc/nginx/ssl/nginx.crt;
+    ssl_certificate_key /etc/nginx/ssl/nginx.key;
 
     client_max_body_size 1G; # 上传大镜像文件
 
@@ -164,14 +166,14 @@ setsebool -P httpd_can_network_connect 1
 
 ## 配置docker信任Nexus主机证书
 
-将Nexus服务器上生成的`ngxinx-<repo>.crt`文件拷贝到`/etc/docker/certs.d/`目录下，根据对应的访问端口创建目录：
+将Nexus服务器上生成的`ngxinx.crt`文件拷贝到`/etc/docker/certs.d/`目录下，根据对应的访问端口创建目录：
 
 ```
 /etc/docker/certs.d
         |-- 192.168.0.20:6789
-        |           |-- nginx-group.crt
+        |           |-- nginx.crt
         |-- 192.168.0.20:7899
-                    |-- nginx-hosted.crt
+                    |-- nginx.crt
 ```
 
 端口号是Nexus服务器上反向代理的HTTPS监听端口。
