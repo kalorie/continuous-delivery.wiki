@@ -133,12 +133,9 @@ firewall-cmd --reload
 
 ## 配置selinux：
 
-目前直接禁用。
-
 ```
-# /etc/selinux/config
-
-SELINUX=disabled
+semanage port -a -t http_port_t -p tcp 6789
+semanage port -a -t http_port_t -p tcp 7899
 ```
 
 配置完后重启。
