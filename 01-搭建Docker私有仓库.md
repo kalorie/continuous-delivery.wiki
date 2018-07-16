@@ -263,6 +263,8 @@ docker push 192.168.0.20:7899/<namespace>/node-gitbook:latest
 
 * **[解决Nginx的connect() to 127.0.0.1:8080 failed](https://blog.csdn.net/oydaybreak/article/details/46594639)**
 
+* **[x509: certificate is not valid for any names](https://github.com/docker/for-linux/issues/248)**
+
 > Jenkins中调用docker命令无法推送镜像
 
 * **[Docker registry mirror not used](https://stackoverflow.com/questions/42143395/docker-registry-mirror-not-used)**
