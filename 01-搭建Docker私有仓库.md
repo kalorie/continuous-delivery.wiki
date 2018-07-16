@@ -119,8 +119,8 @@ server {
 ## 配置防火墙
 
 ```
-# Nexus访问端口
-firewall-cmd --permanent --add-port=8081/tcp
+# HTTPS端口，代理供Nexus访问
+firewall-cmd --permanent --add-port=443/tcp
 
 # docker-group访问端口
 firewall-cmd --permanent --add-port=6789/tcp
