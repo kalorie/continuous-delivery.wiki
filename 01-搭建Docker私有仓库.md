@@ -213,9 +213,9 @@ LABEL maintainer="KLR <prefix614@gmail.com>"
 
 ARG GITBOOK_VERSION=3.2.3
 
-RUN npm install gitbook-cli -g
-RUN gitbook fetch $GITBOOK_VERSION
-RUN gitbook install
+RUN npm install gitbook-cli -g \
+    && gitbook fetch $GITBOOK_VERSION \
+    && gitbook install
 ```
 
 在`Dockerfile`文件所在目录生成镜像：
