@@ -172,7 +172,8 @@ hash=`echo $GIT_COMMIT | cut -c1-7`
 ts=`date +%Y%m%d.%H%M%S`
 tag="${ts}_$hash"
 
-docker build -t $project:$tag .
+# 由于Dockerfile不在项目根目录，需要增加额外参数指定其路径和上下文
+docker build -t $project:$tag -f $WORKSPACE/docker/Dockerfile $WORKSPACE
 
 # Container
 docker run --name $project -d -p 9000:8080 $project:$tag
