@@ -267,6 +267,15 @@ git tag -a build-$tag -m "Built on $tag"
 git push origin --tags
 ```
 
+## 创建临时分支
+
+该临时分支用于在后面进行合并操作时使用，临时分支以上述标签的值命名：
+
+```
+git checkout -b br-$tag
+git push origin br-$tag
+```
+
 # 部署服务
 
 一个项目一般包括应用代码和数据库，通过容器编排工具将其配置为服务进行发布。
