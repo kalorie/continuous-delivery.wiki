@@ -7,3 +7,7 @@
 GitLab的Merge Request功能操作对象是**分支**而非标签，因此在CI结束之后应创建对应标签的分支，以标签值命名，即时间戳加上提交记录的hash值，并推送到服务器上，这样才能使用Merge Request功能对分支进行合并，注意在最后需要删除源分支，即以标签命名的临时分支。
 
 ![remove-source-branch](images/remove-source-branch.png)
+
+# 定期合并
+
+每一次执行Merge Request时，应该只有一个源分支，根据发布后进一步测试的结果，成功合并则会自动删除；若测试不通过，则需要手工将此源分支删除。
