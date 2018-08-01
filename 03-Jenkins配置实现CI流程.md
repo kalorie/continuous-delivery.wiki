@@ -289,7 +289,11 @@ git push origin br-$tag
 
 ## Docker Swarm
 
+思路与单独部署相同，不做赘述。
+
 ## Kubernetes
+
+
 
 # 参考资料
 
