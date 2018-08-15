@@ -149,7 +149,7 @@ firewall-cmd --permanent --add-port=7899/tcp
 firewall-cmd --reload
 ```
 
-## 配置selinux：
+## 配置selinux
 
 ```
 # 允许nginx监听指定端口
