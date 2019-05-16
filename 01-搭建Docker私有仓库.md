@@ -85,6 +85,7 @@ server {
     location / {
         proxy_pass http://127.0.0.1:18090/;
         proxy_set_header Host $host;
+        proxy_read_timeout 600; # 避免出现镜像下载超时问题
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto "https";
@@ -266,6 +267,8 @@ docker push 192.168.0.20:7899/<namespace>/node-gitbook:latest
 * **[解决Nginx的connect() to 127.0.0.1:8080 failed](https://blog.csdn.net/oydaybreak/article/details/46594639)**
 
 * **[x509: certificate is not valid for any names](https://github.com/docker/for-linux/issues/248)**
+
+* **[NGINX: upstream timed out (110: Connection timed out) while reading response header from upstream](https://stackoverflow.com/questions/18740635/nginx-upstream-timed-out-110-connection-timed-out-while-reading-response-hea)**
 
 > Jenkins中调用docker命令无法推送镜像
 
