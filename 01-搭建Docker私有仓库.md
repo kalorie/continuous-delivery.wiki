@@ -85,7 +85,7 @@ server {
     location / {
         proxy_pass http://127.0.0.1:18090/;
         proxy_set_header Host $host;
-        proxy_read_timeout 600; # 避免出现镜像下载超时问题
+        proxy_read_timeout 6000; # 避免出现镜像下载超时问题
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto "https";
