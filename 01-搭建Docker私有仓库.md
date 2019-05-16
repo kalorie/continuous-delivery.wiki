@@ -85,7 +85,6 @@ server {
     location / {
         proxy_pass http://127.0.0.1:18090/;
         proxy_set_header Host $host;
-        proxy_read_timeout 6000; # 避免出现镜像下载超时问题
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto "https";
@@ -242,6 +241,26 @@ docker tag <imageId> 192.168.0.20:7899/<namespace>/node-gitbook:latest
 
 ```
 docker push 192.168.0.20:7899/<namespace>/node-gitbook:latest
+```
+
+# 可能出现的问题及解决方法
+
+## 镜像下载超时
+
+一种方式是使用阿里云或者DaoCloud的镜像加速器直接下载，然后再使用`tag`命令推送到私有仓库；另外一种方法是在Nginx代理中设置超时时间：
+
+```
+proxy_read_timeout 6000;
+```
+
+当然实际效果有待确认。
+
+## 401认证失败
+
+需要检查Nginx配置中相应的代理配置，其Base64编码的登录密码是否正确。
+
+```
+proxy_set_header Authorization "Basic YsRfsdfsdfs423vr33fdsZfhh23g2a==";
 ```
 
 # 参考资料
